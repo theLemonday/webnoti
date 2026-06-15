@@ -28,5 +28,7 @@ func main() {
 		Addr:    "0.0.0.0:8080",
 	}
 
-	log.Fatal(s.ListenAndServe())
+	if err := s.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
 }
