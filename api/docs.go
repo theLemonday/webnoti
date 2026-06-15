@@ -13,7 +13,7 @@ func RegisterOpenAPIRoute(r chi.Router) {
 	r.Get("/docs", serveScalarUI)
 	r.HandleFunc("/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		spec, err := GetSwagger()
+		spec, err := GetSpec()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

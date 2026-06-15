@@ -6,15 +6,24 @@ import (
 	"fmt"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
 var ErrUsernameTaken = errors.New("this username is already taken")
 
+type UserRole string
+
+const (
+	RootUserRole   UserRole = "root"
+	AdminUserRole  UserRole = "admin"
+	NormalUserRole UserRole = "user"
+)
+
 type User struct {
-	ID       string `gorm:"type:varchar(36);primaryKey"`
-	Username string `gorm:"type:varchar(100);uniqueIndex;not null"`
-	IsAdmin  bool   `gorm:"default:false;not null"`
+	ID       string   `gorm:"type:varchar(36);primaryKey"`
+	Username string   `gorm:"type:varchar(100);uniqueIndex;not null"`
+	Role     UserRole `gorm:"type:varchar(25);default:'user'"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 }
@@ -24,34 +33,19 @@ type UserCredentials struct {
 	UserID string `gorm:"type:varchar(36);not null;uniqueIndex"`
 
 	HashedPassword []byte `gorm:"not null"` // Stores the salt and hash at the same column
-	Salt           []byte `gorm:"-"`
-	Hash           []byte `gorm:"-"`
+	PlainPassword  []byte `gorm:"-"`
 
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 }
 
 // BeforeSave automatically consolidates the salt and hash into a single HashedPassword database column
 func (u *UserCredentials) BeforeSave(tx *gorm.DB) error {
-	if len(u.Salt) != passwordSaltLength {
-		return fmt.Errorf("database safety: invalid salt size (%d), expected %d", len(u.Salt), passwordSaltLength)
+	hashedPassword, err := bcrypt.GenerateFromPassword(u.PlainPassword, bcrypt.DefaultCost)
+	if err != nil {
+		return err
 	}
 
-	if len(u.Hash) == 0 {
-		return fmt.Errorf("database safety: hash cannot be empty")
-	}
-
-	u.HashedPassword = append(u.Salt, u.Hash...)
-
-	return nil
-}
-
-func (u *UserCredentials) AfterFind(tx *gorm.DB) error {
-	if len(u.HashedPassword) <= passwordSaltLength {
-		return fmt.Errorf("data corruption: stored password data is too short")
-	}
-
-	u.Salt = u.HashedPassword[:passwordSaltLength]
-	u.Hash = u.HashedPassword[passwordSaltLength:]
+	u.HashedPassword = hashedPassword
 
 	return nil
 }
@@ -84,22 +78,18 @@ func (d *GormDatabase) DeleteUserByUsername(ctx context.Context, username string
 	return count, err
 }
 
-func (d *GormDatabase) CreateUser(ctx context.Context, username, password string, isAdmin bool) (*User, error) {
+func (d *GormDatabase) CreateUser(ctx context.Context, username, password string, role UserRole) (*User, error) {
 	userID, err := GenerateID()
 	if err != nil {
 		return nil, fmt.Errorf("generating user id: %w", err)
 	}
-	user := User{ID: userID, Username: username, IsAdmin: isAdmin}
+	user := User{ID: userID, Username: username, Role: role}
 
-	salt, hash, err := hashPassword(password)
-	if err != nil {
-		return nil, fmt.Errorf("generating hash for password: %w", err)
-	}
 	id, err := GenerateID()
 	if err != nil {
 		return nil, fmt.Errorf("generating user id: %w", err)
 	}
-	userCreds := UserCredentials{ID: id, UserID: userID, Salt: salt, Hash: hash}
+	userCreds := UserCredentials{ID: id, UserID: userID, PlainPassword: []byte(password)}
 
 	if err := d.DB.Transaction(func(tx *gorm.DB) error {
 		if err := gorm.G[User](tx).Create(ctx, &user); err != nil {

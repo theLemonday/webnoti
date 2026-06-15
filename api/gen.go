@@ -6,6 +6,7 @@ package api
 import (
 	"bytes"
 	"compress/flate"
+	"context"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -19,20 +20,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+const (
+	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
+)
+
 // CreateUserRequest defines model for CreateUserRequest.
 type CreateUserRequest struct {
-	IsAdmin  *bool  `json:"isAdmin,omitempty"`
-	Password string `json:"password"`
-	Username string `json:"username"`
+	Password string  `json:"password"`
+	Role     *string `json:"role,omitempty"`
+	Username string  `json:"username"`
 }
 
 // User defines model for User.
 type User struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	Id        *string    `json:"id,omitempty"`
-	IsAdmin   *bool      `json:"isAdmin,omitempty"`
+	Role      *string    `json:"role,omitempty"`
 	Username  *string    `json:"username,omitempty"`
 }
+
+// bearerAuthContextKey is the context key for bearerAuth security scheme
+type bearerAuthContextKey string
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = CreateUserRequest
@@ -88,6 +96,12 @@ type MiddlewareFunc func(http.Handler) http.Handler
 
 // ListUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{"admin"})
+
+	r = r.WithContext(ctx)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListUsers(w, r)
@@ -300,15 +314,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"zJRBb9swDIX/SsDt6NbJ1st8W9dLgGEDBuRUFINiMS0LW1IlJp0R+L8PpGPYibOgA3bYTZAo+r2PT95D",
-	"6evgHTpOUOwhlU9YG11+iWgYVwnjD3zZYmLZDNEHjEyoJZQ+25qcLLkJCAWsva/QOGgzCCalVx/t6DRx",
-	"JPcoh9uE0Zkazxy2GUR82VJEC8X9UDnq+JD1l/z6GUuWjiJ0qrBUE/anUfUbH2tZgTWMV0zaNaKx313V",
-	"QMFxi8cfJwvZWEFvOBs3HtQM/khtn7aell0CeJnRCQDZIrfxWkxcydkrrp1nggx2GBN5BwUsrufXc+nu",
-	"AzoTCAr4qFuCl58UWm4C5btFLgJ04xEVn4A1TN4tLRTwlRKvtEKYpeBd6ph/mM8VvXeMTi+aECoq9Wr+",
-	"nLwbkqYpYqz14vuIGyjgXT5kMj8EMtfxDrZNjKYR12o8+HRG4BBg6KaKiW+9bf5K3CVN0xfSHqdXpt5O",
-	"6Cz+mYAOin70poNuMZWRAnfDXrqdqcjOYi9P6j5N61aHpM1MJZFtZviLEqdD66M45OvmSkrzfR/PtutX",
-	"IeN0Bne6L/1vm2/9K46mRtZo3e9B0q/Rgwy6tI8f3DHLbMTl9EU8TDjfnDc667Tajsafipzn2cZvnT0L",
-	"YU/2zbaXd28yrb+a/8Ru2/4OAAD//w==",
+	"zFRRb9MwEP4r1cFjtnSwF/LGmJCGEEjAxENVITe+rjcltmdfOqIq/x2d3ZCmKWhIe+DNsc+fv++777KD",
+	"0tbOGjQcoNhBKDdYq7h851Ex3gb0X/ChwcCy6bx16JkwljgVwqP1WtbcOoQCAnsyd9Bl4G2FJw+agN6o",
+	"+tShXMOHhjxqKBZDZTY8tcz6S3Z1jyULopCcsiujAP1DReZr62tZgVaMZ0wR1aPSn03VQsG+wfHjpCE7",
+	"ZBD1ZIeoA5VBHEUzjnGfy5wj5V0GAcvGE7dfpXFJ9wqVR/+24c3w9b5X/+H7N8hSmwUpncJv5A2zg06A",
+	"yaxtJEEsVOERV8YyQQZb9IGsgQIuzufnc2FtHRrlCAp4HbekX7yJbHLlKN9e5CIsbtxh7Id0SjFZc6Oh",
+	"gI8U+DZWSBOCsyYkMa/m89hLaxhNvKicq6iMV/P7IDz62MqKGOt48aXHNRTwIh8Cnu/Tnce8DHYq71Ur",
+	"qg8NhWIxtnIBStdkYNktuwycDSdkDDMDKUwY+Mrq9p8k/I35dCi78dBI3rqJhxfPRiBZFx+9TK3RGEpP",
+	"jlMkbsxWVaRnvqcndW+mdbf7nM9UJcPSzvAnBQ576FFo8lV7JqX5rh+OLuFVyDjtwXXcF/yr9lP/8/Cq",
+	"Ro4BXOyAhIAEFDJIszaa85GX2YEvx/O4nPh8eVroLHHVyY0/FRnLs7VtjD5pwo70k2XfXD9JdPzD/Sdy",
+	"u+5XAAAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

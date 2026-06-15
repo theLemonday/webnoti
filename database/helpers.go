@@ -1,6 +1,8 @@
 package database
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+)
 
 func GenerateID() (string, error) {
 	id, err := uuid.NewV7()

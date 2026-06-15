@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/southclementide/web-webnoti/database"
 )
@@ -17,6 +18,11 @@ func NewServer(db *database.GormDatabase) Server {
 
 func (s Server) ListUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	roles := RolesFromContext(r)
+	if !slices.Contains(roles, string(database.AdminUserRole)) {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
 
 	users, err := s.db.ListUsers(ctx)
 	if err != nil {
@@ -53,7 +59,7 @@ func (s Server) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := s.db.CreateUser(r.Context(), req.Username, req.Password, *req.IsAdmin)
+	user, err := s.db.CreateUser(r.Context(), req.Username, req.Password, database.UserRole(*req.Role))
 	if err != nil {
 		slog.Error("creating user", "err", err)
 		http.Error(w, "failed creating user", http.StatusInternalServerError)

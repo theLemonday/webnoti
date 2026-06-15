@@ -7,6 +7,8 @@ paths:
   /api/v1/users:
     get:
       operationId: listUsers
+      security:
+        - bearerAuth: [admin]
       responses:
         '200':
           content:
@@ -74,13 +76,13 @@ components:
           readOnly: true
         username:
           type: string
-        isAdmin:
-          type: boolean
+        role:
+          type: string
         created_at:
           type: string
           format: date-time
           readOnly: true
-          required: [id, username, isAdmin, created_at]
+          required: [id, username, role, created_at]
 
     CreateUserRequest:
       type: object
@@ -89,6 +91,12 @@ components:
           type: string
         password:
           type: string
-        isAdmin:
-          type: boolean
+        role:
+          type: string
       required: [username, password]
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

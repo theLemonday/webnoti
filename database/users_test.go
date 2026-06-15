@@ -10,8 +10,8 @@ import (
 
 func TestCreateUser(t *testing.T) {
 	users := []User{
-		{ID: "01", Username: "admin01", IsAdmin: true},
-		{ID: "02", Username: "user02", IsAdmin: false},
+		{ID: "01", Username: "admin01", Role: "admin"},
+		{ID: "02", Username: "user02"},
 	}
 
 	// 1. Define the table data first, adding the exact expected outcomes
@@ -55,7 +55,7 @@ func TestCreateUser(t *testing.T) {
 			addTestUsers(t, db, &users)
 
 			// 4. Act: Execute the function
-			_, err := db.CreateUser(context.Background(), tc.username, tc.password, false)
+			_, err := db.CreateUser(context.Background(), tc.username, tc.password, NormalUserRole)
 
 			// 5. Assert: The absolute XOR error check
 			if (err != nil) != tc.expectedError {
@@ -75,22 +75,27 @@ func TestCreateUser(t *testing.T) {
 
 func TestListUsers(t *testing.T) {
 	users := []User{
-		{ID: "01", Username: "admin01", IsAdmin: true},
-		{ID: "02", Username: "user02", IsAdmin: false},
+		{ID: "01", Username: "admin01", Role: AdminUserRole},
+		{ID: "02", Username: "user02", Role: NormalUserRole},
+		{ID: "03", Username: "user03"},
 	}
 
 	db := NewDatabaseSuite(t)
-
 	addTestUsers(t, db.db, &users)
 
-	resultUsers, err := db.db.ListUsers(context.Background())
-	if err != nil {
-		t.Errorf("Failed list users: %v", err)
-	}
+	t.Run("success", func(t *testing.T) {
+		resultUsers, err := db.db.ListUsers(context.Background())
+		if err != nil {
+			t.Errorf("Failed list users: %v", err)
+		}
+		if len(resultUsers) != len(users) {
+			t.Errorf("expected %d users, got %d", len(resultUsers), len(users))
+		}
 
-	if len(resultUsers) != len(users) {
-		t.Errorf("expected %d users, got %d", len(resultUsers), len(users))
-	}
+		if role := resultUsers[len(resultUsers)-1].Role; role != NormalUserRole {
+			t.Errorf("expected user role: 'user', got %s", role)
+		}
+	})
 }
 
 func assertDeletion(t *testing.T, err error, expectedError bool, actualCount, expectedCount int) {
@@ -111,7 +116,7 @@ func TestDeleteUserByID(t *testing.T) {
 	t.Run("Successfully deletes an existing user", func(t *testing.T) {
 		suite := NewDatabaseSuite(t) // Clean Room A
 
-		baseUser := []User{{ID: "01", Username: "target_user", IsAdmin: false}}
+		baseUser := []User{{ID: "01", Username: "target_user", Role: AdminUserRole}}
 		addTestUsers(t, suite.db, &baseUser)
 
 		count, err := suite.db.DeleteUserByID(context.Background(), "01")
@@ -124,7 +129,7 @@ func TestDeleteUserByID(t *testing.T) {
 	t.Run("Returns 0 count safely when user does not exist", func(t *testing.T) {
 		suite := NewDatabaseSuite(t) // Clean Room B (Completely isolated)
 
-		baseUser := []User{{ID: "01", Username: "target_user", IsAdmin: false}}
+		baseUser := []User{{ID: "01", Username: "target_user", Role: AdminUserRole}}
 		addTestUsers(t, suite.db, &baseUser)
 
 		// Act: Try to delete an ID that is NOT in the database
@@ -141,8 +146,8 @@ func TestDeleteUserByUsername(t *testing.T) {
 		suite := NewDatabaseSuite(t) // Clean Room A
 
 		baseUsers := []User{
-			{ID: "01", Username: "safe_user", IsAdmin: true},
-			{ID: "02", Username: "target_user", IsAdmin: false},
+			{ID: "01", Username: "safe_user", Role: AdminUserRole},
+			{ID: "02", Username: "target_user", Role: AdminUserRole},
 		}
 		addTestUsers(t, suite.db, &baseUsers)
 
@@ -156,7 +161,7 @@ func TestDeleteUserByUsername(t *testing.T) {
 		suite := NewDatabaseSuite(t) // Clean Room B
 
 		baseUsers := []User{
-			{ID: "01", Username: "safe_user", IsAdmin: true},
+			{ID: "01", Username: "safe_user", Role: AdminUserRole},
 		}
 		addTestUsers(t, suite.db, &baseUsers)
 
